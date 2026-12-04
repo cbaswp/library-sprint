@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<!-- Library Sprint: a single-file endless runner (canvas + Web Audio, no dependencies).
+     Open it directly, or embed it with <iframe src="index.html" width="400" height="700"></iframe>. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2e1c12">
+<title>Library Sprint</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e1c12'/%3E%3Cpath d='M14 14h30a6 6 0 0 1 6 6v28H20a6 6 0 0 1-6-6z' fill='%23d62828'/%3E%3Cpath d='M20 40h30v8H20a4 4 0 0 1 0-8z' fill='%23fff6e0'/%3E%3Crect x='23' y='21' width='18' height='4' rx='2' fill='%23ffd166'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 90% at 50% 20%, #6b4426 0%, #2e1c12 55%, #1a0f0a 100%);
+    font-family: ui-rounded, "Arial Rounded MT Bold", "Nunito", "Baloo 2", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #fff;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+  #game {
+    position: relative; width: 400px; height: 700px; font-size: 10px;
+    overflow: hidden; outline: none; cursor: pointer; touch-action: none;
+    background: #e9d8b4;
+  }
+  #game.framed { border-radius: 0.9em; box-shadow: 0 1.4em 3.4em rgba(0,0,0,.5), 0 0 0 0.15em rgba(255,255,255,.14); }
+  #cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+  #mute {
+    position: absolute; z-index: 5; top: 1.4em; right: 1.2em; width: 4.4em; height: 4.4em; padding: 0;
+    border: 0.2em solid rgba(255,255,255,.8); border-radius: 50%;
+    background: rgba(46,28,18,.66); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .08s, background .15s;
+  }
+  #mute:active { transform: scale(.9); }
+  #mute svg { width: 2.5em; height: 2.5em; display: block; }
+  #mute .off { display: none; }
+  #mute.muted .on { display: none; }
+  #mute.muted .off { display: block; }
+  #mute.muted { background: rgba(214,40,40,.9); }
+  #mute:focus-visible { outline: 0.3em solid #ffd166; outline-offset: 0.2em; }
+
+  .overlay {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; padding: 2.4em 2em;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    pointer-events: none; opacity: 0; visibility: hidden;
+    transition: opacity .16s ease, visibility 0s linear .16s;
+  }
+  .overlay.show { opacity: 1; visibility: visible; transition: opacity .16s ease; }
+
+  #title { justify-content: flex-start; background: linear-gradient(180deg, rgba(40,24,14,.6) 0%, rgba(40,24,14,0) 36%, rgba(40,24,14,0) 56%, rgba(40,24,14,.8) 100%); }
+  .logo { margin-top: 4.6em; transform: rotate(-4deg); line-height: .92; font-weight: 900; letter-spacing: .02em; }
+  .logo span {
+    display: block; font-size: 5.4em; color: #fff;
+    -webkit-text-stroke: .14em #2b1a10; paint-order: stroke fill;
+    text-shadow: 0 .09em 0 #2b1a10;
+  }
+  .logo span:first-child { color: #ffd166; }
+  .logo span:last-child { font-size: 6.6em; }
+  .tag { margin-top: 1.5em; font-size: 1.5em; font-weight: 800; color: #fff; text-shadow: 0 .1em 0 #2b1a10, 0 0 .6em rgba(40,24,14,.8); }
+
+  .card {
+    margin-top: 1.6em; width: 31em; max-width: 100%; padding: 1.1em 1.4em 1.2em;
+    border-radius: 1.6em; background: rgba(46,28,18,.84);
+    box-shadow: 0 .5em 0 rgba(0,0,0,.2);
+  }
+  .row { display: flex; align-items: center; gap: .7em; padding: .34em 0; font-size: 1.5em; font-weight: 700; text-align: left; white-space: nowrap; }
+  .row .k { flex: 0 0 5.4em; display: flex; gap: .35em; justify-content: flex-end; }
+  .row em { margin-left: auto; font-style: normal; font-weight: 700; font-size: .84em; color: #ffd166; }
+  .row.mini { justify-content: center; gap: .5em; font-size: 1.3em; padding-top: .7em; color: #e6d3b3; }
+  .row.mini .k { flex: 0 0 auto; }
+  .row.mini .gap { width: 1.2em; }
+  kbd {
+    display: inline-block; min-width: 2em; padding: .1em .5em .16em; border-radius: .45em;
+    background: #fff; color: #2b1a10; font: inherit; font-weight: 900; text-align: center;
+    box-shadow: 0 .18em 0 rgba(0,0,0,.35);
+  }
+  kbd.wide { min-width: 4.1em; }
+
+  .go {
+    font-size: 1.9em; font-weight: 900; letter-spacing: .01em;
+    text-shadow: 0 .12em 0 #2b1a10, 0 0 .7em rgba(40,24,14,.7);
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+  .go b { color: #ffd166; }
+  #title .go { margin-top: auto; margin-bottom: 2.8em; }
+  @keyframes pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.06); opacity: 1; } }
+
+  #over, #paused { justify-content: center; background: rgba(30,18,10,.55); }
+  .panel {
+    width: 30em; max-width: 100%; padding: 1.9em 1.6em 1.7em; border-radius: 2em;
+    background: #fff; color: #2b1a10;
+    box-shadow: 0 .7em 0 rgba(40,24,14,.4), 0 1.4em 3em rgba(0,0,0,.35);
+  }
+  .panel .h { font-size: 2.9em; font-weight: 900; color: #c0392b; letter-spacing: .04em; line-height: 1; }
+  .panel .dist { margin-top: .22em; font-size: 5.6em; font-weight: 900; line-height: 1; }
+  .panel .dist small { font-size: .42em; margin-left: .15em; }
+  .panel .stats { margin-top: .7em; display: flex; justify-content: center; gap: 1.2em; font-size: 1.35em; font-weight: 700; color: #7a5a3c; white-space: nowrap; }
+  .panel .stats b { color: #2b1a10; font-weight: 900; }
+  .panel .new { display: none; margin: .8em auto 0; width: fit-content; padding: .25em .9em; border-radius: 1em; background: #ffd166; font-size: 1.4em; font-weight: 900; }
+  .panel .new.on { display: block; }
+  .panel .go { margin-top: 1em; font-size: 1.6em; color: #2b1a10; text-shadow: none; }
+  .panel .go b { color: #c0392b; }
+  .panel .mini { margin-top: 1em; font-size: 1.15em; font-weight: 700; color: #8a6a4a; }
+
+  @media (prefers-reduced-motion: reduce) { .go { animation: none; } }
+</style>
+</head>
+<body>
+<div id="game" tabindex="-1">
+  <canvas id="cv" width="400" height="700">Your browser does not support the canvas element.</canvas>
+
+  <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute sound (M)">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+      <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 8.6a4.8 4.8 0 0 1 0 6.8"/><path d="M18.6 6a8.4 8.4 0 0 1 0 12"/></g>
+      <g class="off" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16.5 9.5l5 5"/><path d="M21.5 9.5l-5 5"/></g>
+    </svg>
+  </button>
+
+  <div id="title" class="overlay show">
+    <div class="logo"><span>LIBRARY</span><span>SPRINT</span></div>
+    <div class="tag">Catch students who eat or make noise</div>
+    <div class="card">
+      <div class="row"><span class="k"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span><span>Change lane</span><em>swipe &larr; &rarr;</em></div>
+      <div class="row"><span class="k"><kbd class="wide">Space</kbd></span><span>Jump</span><em>swipe &uarr;</em></div>
+      <div class="row"><span class="k"><kbd>&darr;</kbd></span><span>Slide</span><em>swipe &darr;</em></div>
+      <div class="row mini"><span class="k"><kbd>M</kbd></span><span>mute</span><span class="gap"></span><span class="k"><kbd>R</kbd></span><span>restart</span></div>
+    </div>
+    <div class="go">Press <b>Space</b> or tap to run</div>
+  </div>
+
+  <div id="over" class="overlay" aria-live="polite">
+    <div class="panel">
+      <div class="h">CRASHED!</div>
+      <div class="dist"><span id="o-dist">0</span><small>m</small></div>
+      <div class="stats"><span>Caught <b id="o-caught">0</b></span><span>Best <b id="o-best">0</b> m</span><span>Time <b id="o-time">0:00</b></span></div>
+      <div id="o-new" class="new">New best!</div>
+      <div class="go">Press <b>Space</b> or tap to run again</div>
+      <div class="mini">&larr; &rarr; lane &middot; Space jump &middot; &darr; slide &middot; M mute &middot; R restart</div>
+    </div>
+  </div>
+
+  <div id="paused" class="overlay">
+    <div class="panel">
+      <div class="h">PAUSED</div>
+      <div class="go">Tap or press any key</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= constants ================= */
+  const W = 400, H = 700;                                   // logical canvas size (portrait 4:7)
+  const HORIZON = 236, CAM_F = 320, CAM_DIST = 280, CAM_H = 300;
+  const Z_FAR = 3000, Z_NEAR = 70, PZ = CAM_DIST;           // PZ: player's depth in front of the camera
+  const LANE_X = [-100, 0, 100];
+  const CARPET_HALF = 150, SIDE_HALF = 190, WALL_X = 216;   // half width of the carpet / side floor, and where the wall shelving starts
+  const CEIL = 560;                                         // ceiling height (world units; the runner is 100 tall)
+  const METER = 20;                                         // world units per metre of score
+  const SPEED0 = 380, SPEED_MAX = 980, SPEED_SPAN = 22000;
+  const JUMP_H = 100, SLIDE_T = 0.62, STAND_H = 100, SLIDE_H = 44;
+  const FLEE = 0.3;                                         // students run ahead at this fraction of the runner's speed
+  const STUDENT_AHEAD = 1600, STUDENT_Z = CAM_DIST + STUDENT_AHEAD;   // students appear this far ahead and fade in
+  const GROUP_GAP = 120;                                     // spacing between the students of one group
+  const BEND_K = 46, BEND_SPAN = Z_FAR - CAM_DIST;
+  const TAU = Math.PI * 2;
+  const FONT = 'ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const C = {
+    floor: '#bf9560', side: '#dcbc8a', carpet: '#2f7d74', band: '#388a80', edge: '#f2d48a',
+    wood: ['#b9793f', '#9c6233', '#c48a4f', '#85522b', '#a86b38'],            // shelf units standing in the lanes
+    wall: ['#a86f3c', '#8f5a30', '#b8804a', '#7d4c28', '#a06a3a', '#c08a55'],   // shelving along the walls
+    book: ['#c0392b', '#2e86ab', '#f2c14e', '#3c7a57', '#7d4f9a', '#e07a5f', '#3d405b', '#81b29a', '#d4a373', '#264653', '#b56576', '#5f8dd3']
+  };
+
+  /* ================= helpers ================= */
+  const $ = (id) => document.getElementById(id);
+  const wrap = $('game'), canvas = $('cv'), ctx = canvas.getContext('2d');
+  const muteBtn = $('mute'), titleEl = $('title'), overEl = $('over'), pausedEl = $('paused');
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+
+  const store = {
+    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* private mode or sandboxed iframe */ } }
+  };
+
+  function circle(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
+  function dot(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); ctx.fill(); }
+  function rrect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function poly4(a, b, c, d) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); }
+  function fill4(a, b, c, d, color) { ctx.beginPath(); poly4(a, b, c, d); ctx.fillStyle = color; ctx.fill(); }
+
+  const shadeCache = new Map();
+  function shade(hex, amt) {                                   // amt > 0 lightens, amt < 0 darkens
+    const key = hex + amt;
+    let v = shadeCache.get(key);
+    if (!v) {
+      const n = parseInt(hex.slice(1), 16);
+      const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+      const r = Math.round((n >> 16) + (t - (n >> 16)) * p);
+      const g = Math.round(((n >> 8) & 255) + (t - ((n >> 8) & 255)) * p);
+      const b = Math.round((n & 255) + (t - (n & 255)) * p);
+      v = 'rgb(' + r + ',' + g + ',' + b + ')';
+      shadeCache.set(key, v);
+    }
+    return v;
+  }
+
+  /* ================= audio (synthesised, no assets) ================= */
+  const Sfx = (() => {
+    let ac = null, master = null, analyser = null, noiseBuf = null, td = null;
+    let muted = store.get('skyline-sprint-muted') === '1';
+    const counts = {};
+    let last = null;
+
+    function ensure() {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        try { ac = new AC(); } catch (e) { return false; }
+        master = ac.createGain();
+        master.gain.value = muted ? 0 : 0.6;
+        analyser = ac.createAnalyser();
+        analyser.fftSize = 1024;
+        td = new Float32Array(analyser.fftSize);
+        master.connect(analyser);
+        analyser.connect(ac.destination);
+        const n = Math.floor(ac.sampleRate * 0.7);
+        noiseBuf = ac.createBuffer(1, n, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state === 'suspended') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
+      return true;
+    }
+    function env(g, t0, peak, dur) {
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    }
+    function tone(type, f0, f1, dur, vol, delay) {
+      const t0 = ac.currentTime + (delay || 0);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      env(g, t0, vol, dur);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    function noise(dur, vol, f0, f1, q, type, delay) {
+      const t0 = ac.currentTime + (delay || 0);
+      const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noiseBuf;
+      fl.type = type || 'bandpass';
+      fl.Q.value = q || 1;
+      fl.frequency.setValueAtTime(f0, t0);
+      fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      env(g, t0, vol, dur);
+      s.connect(fl); fl.connect(g); g.connect(master);
+      s.start(t0); s.stop(t0 + dur + 0.03);
+    }
+    const defs = {
+      catch() { tone('square', 988, 988, 0.07, 0.15); tone('square', 1319, 1319, 0.24, 0.15, 0.065); },
+      lane() { noise(0.1, 0.32, 700, 2600, 1.4); tone('triangle', 300, 520, 0.08, 0.2); },
+      jump() { tone('sine', 300, 760, 0.2, 0.4); tone('triangle', 600, 1200, 0.14, 0.1, 0.02); },
+      slide() { noise(0.36, 0.55, 2600, 420, 0.8); },
+      crash() { noise(0.5, 0.85, 1400, 90, 0.5, 'lowpass'); tone('sawtooth', 190, 42, 0.45, 0.45); tone('square', 95, 38, 0.3, 0.3, 0.02); },
+      bump() { tone('square', 150, 70, 0.12, 0.3); noise(0.08, 0.25, 500, 200, 0.7, 'lowpass'); },
+      start() { tone('triangle', 523, 523, 0.09, 0.24); tone('triangle', 659, 659, 0.09, 0.24, 0.08); tone('triangle', 784, 784, 0.09, 0.24, 0.16); tone('triangle', 1047, 1047, 0.22, 0.24, 0.24); },
+      tick() { tone('sine', 880, 880, 0.06, 0.22); }
+    };
+    function play(name) {
+      counts[name] = (counts[name] || 0) + 1;
+      last = name;
+      if (muted || !defs[name] || !ensure()) return;
+      try { defs[name](); } catch (e) { /* audio must never break the game */ }
+    }
+    function level() {                                        // RMS of what is currently audible
+      if (!analyser) return 0;
+      analyser.getFloatTimeDomainData(td);
+      let s = 0;
+      for (let i = 0; i < td.length; i++) s += td[i] * td[i];
+      return Math.sqrt(s / td.length);
+    }
+    return {
+      play, unlock: ensure, level, counts,
+      get muted() { return muted; },
+      get last() { return last; },
+      get state() { return ac ? ac.state : 'none'; },
+      setMuted(m) { muted = !!m; if (master) master.gain.value = muted ? 0 : 0.6; }
+    };
+  })();
+
+  /* ================= game state ================= */
+  const world = {
+    dist: 0, speed: SPEED0, objs: [], students: [], plans: [],
+    safe: 1, nextRow: 900, row: 0, rowStart: -1e9, shelfUntil: [0, 0, 0], rows: [],
+    bld: [{ list: [], next: -400 }, { list: [], next: -400 }]
+  };
+  const player = { lane: 1, x: 0, y: 0, vy: 0, g: 2081, slideT: 0, slideQ: false, jumpBuf: 0, bump: 0, phase: 0, crashT: 0, crashDir: 1 };
+  const parts = [];
+  const debug = { hold: false, freeze: false };
+  let state = 'ready';                                        // ready | playing | over | paused
+  let caught = 0, best = parseInt(store.get('skyline-sprint-best'), 10) || 0;
+  let time = 0, runT = 0, shake = 0, flash = 0, hintT = 0, firstRun = true;
+  let camX = 0, curve = 0, curveTarget = 0, curveT = 0;
+
+  function setState(s) {
+    state = s;
+    titleEl.classList.toggle('show', s === 'ready');
+    overEl.classList.toggle('show', s === 'over');
+    pausedEl.classList.toggle('show', s === 'paused');
+  }
+  function fmtTime(t) {                                      // seconds -> m:ss
+    const s = Math.floor(t);
+    return ((s / 60) | 0) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+
+  function resetWorld() {
+    world.dist = 0; world.speed = SPEED0;
+    world.objs.length = 0; world.students.length = 0; world.plans.length = 0; world.rows.length = 0;
+    world.safe = 1; world.nextRow = 900; world.row = 0; world.rowStart = -1e9;
+    world.shelfUntil[0] = world.shelfUntil[1] = world.shelfUntil[2] = 0;
+    for (let i = 0; i < 2; i++) { world.bld[i].list.length = 0; world.bld[i].next = -400; genWalls(i); }
+    player.lane = 1; player.x = 0; player.y = 0; player.vy = 0; player.slideT = 0; player.slideQ = false;
+    player.jumpBuf = 0; player.bump = 0; player.crashT = 0;
+    caught = 0; runT = 0; hintT = 0; shake = 0; flash = 0; camX = 0;
+    parts.length = 0;
+  }
+
+  /* Jump timing: a little snappier as the pace rises, so a jump never outlasts a whole track row
+     (otherwise a late jump over one obstacle could make the next row's obstacle unreachable). */
+  function jumpT() { return clamp(0.62 - 0.0002 * (world.speed - SPEED0), 0.5, 0.62); }
+  function jumpV() { return 4 * JUMP_H / jumpT(); }                 // take-off speed for a JUMP_H peak over jumpT seconds
+  function jumpG() { const T = jumpT(); return 8 * JUMP_H / (T * T); }
+
+  /* ================= level generation =================
+     The track is generated row by row. Every row keeps one "safe" lane free of shelf units, and
+     the safe lane only ever shifts to a neighbouring lane, so a passable route always exists.     */
+  function rowLen() { return 340 + world.speed * 0.24; }
+
+  function genWalls(si) {
+    const B = world.bld[si], side = si ? 1 : -1;
+    const limit = world.dist - CAM_DIST + Z_FAR + 300;
+    while (B.next < limit) {
+      const depth = rnd(150, 320);
+      B.list.push({ s: B.next, depth, w: rnd(150, 320), c: pick(C.wall), seed: (Math.random() * 0x7fffffff) | 0, side });
+      B.next += depth + (Math.random() < 0.22 ? rnd(50, 120) : rnd(8, 26));
+    }
+    const cut = world.dist - CAM_DIST + Z_NEAR - 20;
+    while (B.list.length && B.list[0].s + B.list[0].depth < cut) B.list.shift();
+  }
+
+  function genRow() {
+    const R = rowLen(), s0 = world.nextRow, i = world.row++;
+    const d = clamp(world.dist / 24000, 0, 1);                 // difficulty 0..1
+    const cont = [0, 1, 2].filter((l) => world.shelfUntil[l] > s0 + 1);   // shelf units running into this row
+
+    let safe = world.safe;
+    if (i > 2 && Math.random() < 0.3 + 0.2 * d) {
+      const o = [safe - 1, safe + 1].filter((l) => l >= 0 && l <= 2 && cont.indexOf(l) < 0);
+      if (o.length) safe = pick(o);
+    }
+    const moved = safe !== world.safe;
+    world.safe = safe;
+
+    // A new shelf unit in lane l is only allowed if every lane between l and the safe lane was clear
+    // for the whole previous row, so the player can always step out of its way in time.
+    const canBlock = (l) => {
+      if (l === safe) return false;
+      for (let m = Math.min(l, safe); m <= Math.max(l, safe); m++) {
+        if (m !== l && world.shelfUntil[m] > world.rowStart + 1) return false;
+      }
+      return true;
+    };
+    const cand = [0, 1, 2].filter((l) => cont.indexOf(l) < 0 && canBlock(l));   // never stack a unit on a running one
+    const fresh = [];
+    let nNew = 0;
+    if (i > 1 && cand.length && Math.random() < 0.4 + 0.32 * d) nNew = cand.length === 2 && Math.random() < 0.22 + 0.3 * d ? 2 : 1;
+    if (nNew) {
+      let maxK = nNew === 2 ? 1 + ((Math.random() * 3) | 0) : 3;            // length in rows
+      if (cont.length) {
+        let rem = Infinity;
+        for (const l of cont) rem = Math.min(rem, (world.shelfUntil[l] - s0) / R);
+        maxK = clamp(Math.floor(rem + 1e-6), 1, maxK);                        // never more than two lanes blocked
+      }
+      for (let j = cand.length - 1; j > 0; j--) { const q = (Math.random() * (j + 1)) | 0, t = cand[j]; cand[j] = cand[q]; cand[q] = t; }
+      for (let j = 0; j < nNew; j++) {
+        const l = cand[j], k = nNew === 2 ? maxK : 1 + ((Math.random() * maxK) | 0);
+        const end = s0 + k * R - 46;
+        world.shelfUntil[l] = Math.max(world.shelfUntil[l], end);
+        world.objs.push({ type: 'shelf', lane: l, s: s0 + 6, len: end - s0 - 6, hw: 44, c: (Math.random() * C.wood.length) | 0 });
+        fresh.push(l);
+      }
+    }
+
+    // Jump the piles of books, slide under the silence signs.
+    const open = [0, 1, 2].filter((l) => cont.indexOf(l) < 0 && fresh.indexOf(l) < 0);
+    const bars = {};
+    let nb = 0;
+    for (const l of open) {
+      if (nb >= 2) break;
+      let p = 0.2 + 0.26 * d;
+      if (l === safe && moved) p = 0;
+      if (i < 3) p *= 0.4;
+      if (Math.random() < p) { bars[l] = Math.random() < 0.55 ? 'books' : 'sign'; nb++; }
+    }
+    const sb = s0 + R * 0.5;
+    for (const l in bars) {
+      const low = bars[l] === 'books';
+      world.objs.push({ type: bars[l], lane: +l, s: sb, len: 22, hw: low ? 42 : 47, y1: low ? 0 : 58, y2: low ? 46 : 112 });
+    }
+
+    // Students: a small group is planned in a lane that is empty in this row. It is placed later
+    // (placeStudents), once the rows they could run through exist and their route can be checked.
+    const free = open.filter((l) => !bars[l]);
+    if (i > 0 && free.length && Math.random() < 0.72) {
+      const l = free.indexOf(safe) >= 0 ? safe : pick(free);
+      world.plans.push({ lane: l, s: s0 + R * 0.2, n: 1 + ((Math.random() * 2.3) | 0) });
+    }
+
+    world.rowStart = s0;
+    world.nextRow = s0 + R;
+    world.rows.push({ s0, s1: s0 + R, safe });
+  }
+
+  /* Students run ahead of the player at FLEE * speed, so before the player can overtake one it covers
+     at most ahead * FLEE / (1 - FLEE) more ground. A group is only placed once every row up to
+     that point exists, and only in a lane with nothing solid along the whole route.            */
+  function routeClear(l, a, b) {
+    for (const o of world.objs) if (o.lane === l && o.s + o.len > a - 40 && o.s < b + 40) return false;
+    return true;
+  }
+  function placeStudents() {
+    if (debug.freeze) return;
+    const horizon = world.dist - CAM_DIST + Z_FAR;
+    while (world.plans.length) {
+      const p = world.plans[0], ahead = p.s - world.dist, span = (p.n - 1) * GROUP_GAP;
+      if (ahead > STUDENT_AHEAD) break;
+      const run = (ahead + span) * FLEE / (1 - FLEE) + 60;     // how far the last one of the group can get before being overtaken
+      const end = p.s + span + run;
+      if (end > horizon) break;
+      world.plans.shift();
+      if (!routeClear(p.lane, p.s, end)) {
+        const alt = [p.lane - 1, p.lane + 1].filter((l) => l >= 0 && l <= 2 && routeClear(l, p.s, end));
+        if (!alt.length) continue;                             // no way through: the group gets away
+        p.lane = pick(alt);
+      }
+      for (let k = 0; k < p.n; k++) {
+        world.students.push({ lane: p.lane, s: p.s + k * GROUP_GAP, kind: Math.random() < 0.5 ? 'eat' : 'noise', look: (Math.random() * LOOKS.length) | 0, ph: Math.random() * TAU, caught: false, t: 0, dx: 0, side: 0 });
+      }
+    }
+  }
+
+  /* ================= simulation ================= */
+  const playerH = () => (player.slideT > 0 ? SLIDE_H : STAND_H);
+
+  function laneBlocked(l) {                                    // a shelf unit is alongside (or about to be)
+    for (const o of world.objs) {
+      if (o.type !== 'shelf' || o.lane !== l) continue;
+      const z1 = o.s - world.dist + CAM_DIST, z2 = z1 + o.len;
+      if (z1 < PZ + 34 && z2 > PZ - 18) return true;
+    }
+    return false;
+  }
+  function moveLane(dir) {
+    const target = clamp(player.lane + dir, 0, 2);
+    if (target === player.lane || laneBlocked(target)) { player.bump = dir * 15; Sfx.play('bump'); return; }
+    player.lane = target;
+    Sfx.play('lane');
+  }
+  function doJump() { player.g = jumpG(); player.vy = jumpV(); player.y = Math.max(player.y, 0.01); player.slideT = 0; Sfx.play('jump'); }
+  function jump() {
+    if (player.y <= 0.01 && player.vy <= 0) doJump();
+    else player.jumpBuf = 0.14;                                // pressed just before landing: jump on touchdown
+  }
+  function startSlide() { player.slideT = SLIDE_T; Sfx.play('slide'); }
+  function slide() {
+    if (player.y > 1) { player.vy = Math.min(player.vy, -1100); player.slideQ = true; }   // dive, then slide
+    else startSlide();
+  }
+
+  function update(dt) {
+    world.speed = SPEED0 + (SPEED_MAX - SPEED0) * (1 - Math.exp(-world.dist / SPEED_SPAN));
+    const step = debug.hold ? 0 : world.speed * dt;
+    world.dist += step;
+    hintT += dt; runT += dt;
+
+    // player
+    player.x += (LANE_X[player.lane] - player.x) * (1 - Math.exp(-dt * 24));
+    player.bump *= Math.exp(-dt * 13);
+    if (player.y > 0 || player.vy > 0) {
+      player.vy -= player.g * dt;
+      player.y += player.vy * dt;
+      if (player.y <= 0) {
+        player.y = 0; player.vy = 0;
+        const g = P(player.x, 0, PZ);
+        puff(g.x, g.y, 5, 70);
+        if (player.slideQ) { player.slideQ = false; startSlide(); }
+        else if (player.jumpBuf > 0) { player.jumpBuf = 0; doJump(); }
+      }
+    }
+    if (player.jumpBuf > 0) player.jumpBuf -= dt;
+    if (player.slideT > 0) {
+      player.slideT = Math.max(0, player.slideT - dt);
+      const g = P(player.x, 0, PZ);
+      spawn(g.x + rnd(-16, 16), g.y - 2, rnd(-20, 20), rnd(70, 150), rnd(0.2, 0.34), rnd(4, 7), 'rgba(255,255,255,0.7)', { grow: true });
+    }
+    player.phase += world.speed * dt * 0.043;
+
+    if (!debug.freeze) while (world.nextRow < world.dist - CAM_DIST + Z_FAR) genRow();
+    placeStudents();
+    genWalls(0); genWalls(1);
+
+    // obstacles (swept in depth so nothing can be skipped at low frame rates)
+    const h = playerH();
+    for (const o of world.objs) {
+      const z1 = o.s - world.dist + CAM_DIST, z2 = z1 + o.len;
+      if (z1 > PZ + 14 || z2 + step < PZ - 14) continue;
+      if (Math.abs(player.x - LANE_X[o.lane]) >= o.hw + 15) continue;
+      if (o.type === 'shelf' || (player.y < o.y2 && player.y + h > o.y1)) { crash(o); return; }
+    }
+    // students: they run ahead, slower than the player; running into one catches it
+    const fs = debug.hold ? 0 : FLEE * world.speed * dt;
+    for (const st of world.students) {
+      if (st.caught) { st.t += dt; st.dx += (st.side * 58 - st.dx) * (1 - Math.exp(-dt * 16)); continue; }
+      st.s += fs;
+      const z = st.s - world.dist + CAM_DIST;
+      if (z > PZ + 26 || z + step - fs < PZ - 26) continue;
+      if (Math.abs(player.x - LANE_X[st.lane]) < 48 && player.y < 70) {
+        st.caught = true; st.t = 0; caught++;
+        const pref = player.x >= LANE_X[st.lane] ? -1 : 1;          // hop aside, away from the runner, into a free neighbouring lane
+        const free = [pref, -pref].filter((d) => st.lane + d >= 0 && st.lane + d <= 2 && routeClear(st.lane + d, st.s - 60, st.s + 60));
+        st.side = free.length ? free[0] : 0;
+        Sfx.play('catch');
+        const p = P(LANE_X[st.lane], 60, PZ);
+        sparkle(p.x, p.y);
+        label(p.x, p.y - 46 * p.s, st.kind === 'eat' ? 'No food!' : 'Shh!');
+      }
+    }
+    // drop whatever is behind the camera
+    const cut = world.dist - CAM_DIST + Z_NEAR - 10;
+    for (let i = world.objs.length - 1; i >= 0; i--) if (world.objs[i].s + world.objs[i].len < cut) world.objs.splice(i, 1);
+    for (let i = world.students.length - 1; i >= 0; i--) if (world.students[i].s < cut) world.students.splice(i, 1);
+    while (world.rows.length && world.rows[0].s1 < world.dist - 600) world.rows.shift();
+  }
+
+  function crash(o) {
+    player.crashT = 0;
+    player.crashDir = player.x >= LANE_X[o.lane] ? 1 : -1;
+    shake = REDUCED ? 0 : 12; flash = 0.65;
+    Sfx.play('crash');
+    const g = P(player.x, player.y + 60, PZ);
+    for (let i = 0; i < 10; i++) {
+      const a = rnd(0, TAU), v = rnd(90, 260);
+      spawn(g.x, g.y, Math.cos(a) * v, Math.sin(a) * v - 80, rnd(0.5, 0.9), rnd(5, 9), i % 2 ? '#ffd166' : '#ffffff', { g: 520, star: true });
+    }
+    const m = Math.floor(world.dist / METER);
+    firstRun = false;
+    const isBest = m > best;
+    if (isBest) { best = m; store.set('skyline-sprint-best', String(best)); }
+    $('o-dist').textContent = m;
+    $('o-caught').textContent = caught;
+    $('o-best').textContent = best;
+    $('o-time').textContent = fmtTime(runT);
+    $('o-new').classList.toggle('on', isBest);
+    setState('over');
+  }
+
+  function idle(dt) {                                          // attract mode behind the title
+    world.dist += 230 * dt;
+    player.phase += 230 * dt * 0.043;
+    genWalls(0); genWalls(1);
+  }
+
+  function ambient(dt) {
+    time += dt;
+    curveT -= dt;
+    if (curveT <= 0) { curveTarget = rnd(-1, 1); curveT = rnd(3.5, 7); }
+    curve += (curveTarget - curve) * (1 - Math.exp(-dt * 0.55));
+    camX += (player.x * 0.32 - camX) * (1 - Math.exp(-dt * 6));
+    shake *= Math.exp(-dt * 9);
+    flash *= Math.exp(-dt * 7);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
+      if (p.star) p.rot += dt * 6;
+    }
+  }
+
+  /* ================= particles ================= */
+  function spawn(x, y, vx, vy, life, r, color, opt) {
+    if (parts.length > 180) return;
+    opt = opt || {};
+    parts.push({ x, y, vx, vy, life, max: life, r, c: color, g: opt.g || 0, star: !!opt.star, grow: !!opt.grow, txt: opt.txt || '', rot: Math.random() * TAU });
+  }
+  function sparkle(x, y) {
+    for (let i = 0; i < 5; i++) {
+      const a = rnd(0, TAU), v = rnd(60, 150);
+      spawn(x, y, Math.cos(a) * v, Math.sin(a) * v - 40, rnd(0.25, 0.45), rnd(2, 3.6), i % 2 ? '#fff7c2' : '#ffd166', { g: 160 });
+    }
+  }
+  function puff(x, y, n, spread) {
+    for (let i = 0; i < n; i++) spawn(x + rnd(-8, 8), y, rnd(-spread, spread), rnd(-30, 10), rnd(0.25, 0.4), rnd(4, 7), 'rgba(255,255,255,0.75)', { grow: true });
+  }
+  function label(x, y, txt) { spawn(x, y, 0, -38, 0.85, 15, '#ffffff', { txt }); }
+  function starPath(x, y, r, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = rot + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+
+  /* ================= projection ================= */
+  function P(x, y, z) {                                        // world (x right, y up, z depth) -> canvas
+    if (z < 1) z = 1;
+    const s = CAM_F / z;
+    let b = 0;
+    if (z > CAM_DIST) { const u = (z - CAM_DIST) / BEND_SPAN; b = curve * BEND_K * (u > 1 ? 1 : u * u); }
+    return { x: W / 2 + (x - camX) * s + b, y: HORIZON + (CAM_H - y) * s, s };
+  }
+  const fadeAt = (z) => clamp((Z_FAR - z) / 520, 0, 1);
+  const GZ = [];
+  for (let z = 180; z < 60000; z *= 1.2) GZ.push(z);
+  GZ.push(60000);
+
+  /* ================= rendering: ceiling, floor, far end ================= */
+  let ceilGrad, hazeGrad;
+  function ceilQuad(z1, z2) { poly4(P(-WALL_X, CEIL, z1), P(WALL_X, CEIL, z1), P(WALL_X, CEIL, z2), P(-WALL_X, CEIL, z2)); }
+
+  function drawCeiling() {
+    ctx.fillStyle = ceilGrad; ctx.fillRect(0, 0, W, HORIZON + 8);
+    const base = world.dist - CAM_DIST;
+    ctx.beginPath();
+    for (let s = Math.ceil((base + 150) / 640) * 640; s < base + 2900; s += 640) {
+      const z1 = Math.max(s - base, 150), z2 = Math.min(s - base + 320, 2900);
+      if (z2 > z1) ceilQuad(z1, z2);
+    }
+    ctx.fillStyle = 'rgba(140,100,55,0.15)'; ctx.fill();                 // coffers
+    ctx.beginPath();
+    for (let s = Math.ceil((base + 150) / 320) * 320; s < base + 2900; s += 320) {
+      const z1 = Math.max(s - base, 150), z2 = Math.min(s - base + 26, 2900);
+      if (z2 > z1) ceilQuad(z1, z2);
+    }
+    ctx.fillStyle = '#9a6a3e'; ctx.fill();                                 // beams
+  }
+
+  function strip(x1, x2, color) {
+    ctx.beginPath();
+    for (let i = 0; i < GZ.length; i++) { const p = P(x1, 0, GZ[i]); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
+    for (let i = GZ.length - 1; i >= 0; i--) { const p = P(x2, 0, GZ[i]); ctx.lineTo(p.x, p.y); }
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+  }
+  function pathQuad(x1, x2, z1, z2) { poly4(P(x1, 0, z1), P(x2, 0, z1), P(x2, 0, z2), P(x1, 0, z2)); }
+  function quad(x1, x2, z1, z2, color) { ctx.beginPath(); pathQuad(x1, x2, z1, z2); ctx.fillStyle = color; ctx.fill(); }
+
+  function drawGround() {
+    ctx.fillStyle = C.floor; ctx.fillRect(0, HORIZON - 2, W, H - HORIZON + 60);
+    strip(-SIDE_HALF, -CARPET_HALF, C.side); strip(CARPET_HALF, SIDE_HALF, C.side);
+    strip(-CARPET_HALF, CARPET_HALF, C.carpet);
+    const base = world.dist - CAM_DIST;
+    ctx.beginPath();
+    for (let s = Math.ceil((base + 180) / 160) * 160; s < base + 2600; s += 160) {
+      const z1 = Math.max(s - base, 180), z2 = s - base + 80;
+      if (z2 > z1) pathQuad(-CARPET_HALF, CARPET_HALF, z1, z2);
+    }
+    ctx.fillStyle = C.band; ctx.fill();
+    ctx.beginPath();
+    for (const bx of [-50, 50]) {
+      for (let s = Math.ceil((base + 180) / 130) * 130; s < base + 2400; s += 130) {
+        const z1 = Math.max(s - base, 180), z2 = s - base + 62;
+        if (z2 > z1) pathQuad(bx - 3, bx + 3, z1, z2);
+      }
+    }
+    ctx.fillStyle = C.edge; ctx.fill();
+    strip(-CARPET_HALF - 4, -CARPET_HALF, C.edge); strip(CARPET_HALF, CARPET_HALF + 4, C.edge);
+    drawEndWall();
+    ctx.fillStyle = hazeGrad; ctx.fillRect(0, HORIZON - 50, W, 134);
+  }
+
+  function drawEndWall() {                                     // the corridor ends at a tall window
+    const s = CAM_F / Z_FAR, vx = W / 2 - camX * s + curve * BEND_K;
+    const y0 = HORIZON + (CAM_H - CEIL) * s - 2, y1 = HORIZON + CAM_H * s;
+    ctx.fillStyle = '#7d4c28'; ctx.fillRect(vx - 30, y0, 60, y1 - y0);
+    const ww = 13, wy = y0 + 22;
+    ctx.fillStyle = '#fff3cf';
+    ctx.beginPath(); ctx.moveTo(vx - ww, y1 - 8); ctx.lineTo(vx - ww, wy); ctx.arc(vx, wy, ww, Math.PI, 0); ctx.lineTo(vx + ww, y1 - 8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7d4c28'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(vx, wy - ww); ctx.lineTo(vx, y1 - 8); ctx.moveTo(vx - ww, wy + 12); ctx.lineTo(vx + ww, wy + 12); ctx.stroke();
+    const g = ctx.createRadialGradient(vx, HORIZON - 4, 4, vx, HORIZON - 4, 120);
+    g.addColorStop(0, 'rgba(255,244,205,0.62)'); g.addColorStop(1, 'rgba(255,244,205,0)');
+    ctx.fillStyle = g; ctx.fillRect(vx - 120, HORIZON - 124, 240, 240);
+  }
+
+  /* ================= rendering: walls, lamps, plants, obstacles, students ================= */
+  const bookBuf = C.book.map(() => []);
+  function book4(ci, a, b, c, d) { const q = bookBuf[ci]; q.push(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y); }
+  function bookRect(ci, x, y, w, h) { const q = bookBuf[ci]; q.push(x, y + h, x + w, y + h, x + w, y, x, y); }
+  function flushBooks() {                                      // one fill per colour instead of one per spine
+    for (let i = 0; i < bookBuf.length; i++) {
+      const q = bookBuf[i];
+      if (!q.length) continue;
+      ctx.beginPath();
+      for (let k = 0; k < q.length; k += 8) { ctx.moveTo(q[k], q[k + 1]); ctx.lineTo(q[k + 2], q[k + 3]); ctx.lineTo(q[k + 4], q[k + 5]); ctx.lineTo(q[k + 6], q[k + 7]); ctx.closePath(); }
+      ctx.fillStyle = C.book[i]; ctx.fill();
+      q.length = 0;
+    }
+  }
+  let seed = 1;
+  function sr() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }   // cheap seeded random
+  function booksAlongX(sx, y, za, z2, maxH) {                   // spines on a face that runs along z (x fixed)
+    for (let zz = za + 5; zz < z2 - 12;) {
+      const w = 13 + sr() * 13, hh = maxH * (0.7 + sr() * 0.3), zb = Math.min(zz + w, z2 - 6);
+      book4((sr() * C.book.length) | 0, P(sx, y, zz), P(sx, y, zb), P(sx, y + hh, zb), P(sx, y + hh, zz));
+      zz += w + 1.5;
+    }
+  }
+  function booksAlongZ(z, xa, xb, y, maxH) {                   // spines on a face that runs along x (z fixed)
+    for (let xx = xa + 5; xx < xb - 9;) {
+      const w = 8 + sr() * 6, hh = maxH * (0.7 + sr() * 0.3), xc = Math.min(xx + w, xb - 4);
+      const p = P(xx, y, z);
+      bookRect((sr() * C.book.length) | 0, p.x, p.y - hh * p.s, (xc - xx) * p.s, hh * p.s);
+      xx += w + 1.5;
+    }
+  }
+
+  function drawWall(b) {                                       // a section of wall shelving
+    const z1 = b.s - world.dist + CAM_DIST, z2 = z1 + b.depth;
+    if (z1 > Z_FAR || z2 < Z_NEAR + 4) return;
+    const fade = fadeAt(z1);
+    if (fade < 0.01) return;
+    const za = Math.max(z1, Z_NEAR + 4);
+    const xi = b.side * WALL_X, xo = b.side * (WALL_X + b.w);
+    ctx.globalAlpha = fade;
+    fill4(P(xi, 0, za), P(xi, 0, z2), P(xi, CEIL, z2), P(xi, CEIL, za), shade(b.c, -0.36));
+    seed = b.seed;
+    if (z1 < 1300) for (let y = 14; y < CEIL - 60; y += 56) booksAlongX(xi, y, za, z2, 42);
+    else for (let y = 14; y < CEIL - 60; y += 56) for (let k = 0; k < 3; k++) {
+      const u0 = z1 + (z2 - z1) * k / 3, u1 = z1 + (z2 - z1) * (k + 1) / 3 - 4;
+      book4((sr() * C.book.length) | 0, P(xi, y, u0), P(xi, y, u1), P(xi, y + 38, u1), P(xi, y + 38, u0));
+    }
+    flushBooks();
+    ctx.fillStyle = shade(b.c, -0.14);
+    ctx.beginPath();
+    for (let y = 8; y < CEIL - 50; y += 56) poly4(P(xi, y, za), P(xi, y, z2), P(xi, y + 5, z2), P(xi, y + 5, za));
+    poly4(P(xi, 0, za), P(xi, 0, z2), P(xi, 7, z2), P(xi, 7, za));
+    ctx.fill();
+    fill4(P(xi, CEIL - 44, za), P(xi, CEIL - 44, z2), P(xi, CEIL, z2), P(xi, CEIL, za), shade(b.c, -0.2));
+    if (z1 >= Z_NEAR + 4) fill4(P(xi, 0, z1), P(xo, 0, z1), P(xo, CEIL, z1), P(xi, CEIL, z1), shade(b.c, -0.08));
+    ctx.globalAlpha = 1;
+  }
+
+  function drawLamp(side, z) {                                 // pendant lamp hanging from the ceiling
+    const fade = fadeAt(z);
+    if (fade < 0.01 || z < Z_NEAR) return;
+    const x = side * 168;
+    const t = P(x, CEIL, z), m = P(x, 264, z), b = P(x, 244, z);
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#4a3423'; ctx.lineWidth = Math.max(0.7, 2.2 * m.s);
+    ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(m.x, m.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,236,170,0.34)'; dot(b.x, b.y + 6 * b.s, 22 * b.s);
+    ctx.fillStyle = '#2e6b55';
+    ctx.beginPath();
+    ctx.moveTo(m.x - 7 * m.s, m.y); ctx.lineTo(m.x + 7 * m.s, m.y);
+    ctx.quadraticCurveTo(b.x + 22 * b.s, b.y - 2 * b.s, b.x + 20 * b.s, b.y + 4 * b.s);
+    ctx.lineTo(b.x - 20 * b.s, b.y + 4 * b.s);
+    ctx.quadraticCurveTo(b.x - 22 * b.s, b.y - 2 * b.s, m.x - 7 * m.s, m.y);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff3b0'; dot(b.x, b.y + 5 * b.s, 5 * b.s);
+    ctx.globalAlpha = 1;
+  }
+  function drawPlant(side, z) {                                // potted plant by the wall
+    const fade = fadeAt(z);
+    if (fade < 0.01 || z < Z_NEAR) return;
+    const b = P(side * 201, 0, z), s = b.s;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(30,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 18 * s, 5 * s, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#b5653a';
+    ctx.beginPath(); ctx.moveTo(b.x - 13 * s, b.y - 24 * s); ctx.lineTo(b.x + 13 * s, b.y - 24 * s); ctx.lineTo(b.x + 9 * s, b.y); ctx.lineTo(b.x - 9 * s, b.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9a4f2a'; ctx.fillRect(b.x - 15 * s, b.y - 29 * s, 30 * s, 6 * s);
+    ctx.fillStyle = '#2f8f5b'; dot(b.x, b.y - 50 * s, 21 * s); dot(b.x - 12 * s, b.y - 38 * s, 13 * s); dot(b.x + 12 * s, b.y - 38 * s, 13 * s);
+    ctx.fillStyle = '#58b97a'; dot(b.x - 6 * s, b.y - 58 * s, 12 * s);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawShelf(o) {                                       // free-standing shelf unit: go around it
+    const z1 = o.s - world.dist + CAM_DIST, z2 = z1 + o.len;
+    if (z2 <= Z_NEAR) return;
+    const fade = fadeAt(z1);
+    if (fade < 0.01) return;
+    const za = Math.max(z1, Z_NEAR);
+    const x = LANE_X[o.lane], hw = o.hw, h = 132, col = C.wood[o.c];
+    ctx.globalAlpha = fade;
+    quad(x - hw - 8, x + hw + 8, Math.max(za - 10, Z_NEAR), z2, 'rgba(30,20,10,0.3)');
+    const a = P(x - hw, 0, za), b = P(x + hw, 0, za), c = P(x + hw, h, za), d = P(x - hw, h, za);
+    seed = 977 + o.lane * 31 + o.c * 7 + ((o.s / 50) | 0);
+    let sx = 0;
+    if (x + hw < camX - 1) sx = x + hw; else if (x - hw > camX + 1) sx = x - hw;
+    if (sx) {                                                  // the side we can see
+      fill4(sx === x + hw ? b : a, P(sx, 0, z2), P(sx, h, z2), sx === x + hw ? c : d, shade(col, -0.3));
+      if (z1 < 1500) { booksAlongX(sx, 12, za, z2, 40); booksAlongX(sx, 68, za, z2, 40); }
+      else for (const y of [12, 68]) for (let k = 0; k < 4; k++) {
+        const u0 = za + (z2 - za) * k / 4, u1 = za + (z2 - za) * (k + 1) / 4 - 3;
+        if (u1 > u0) book4((sr() * C.book.length) | 0, P(sx, y, u0), P(sx, y, u1), P(sx, y + 38, u1), P(sx, y + 38, u0));
+      }
+      flushBooks();
+      ctx.fillStyle = shade(col, -0.1);
+      ctx.beginPath();
+      for (const y of [6, 60, 114]) poly4(P(sx, y, za), P(sx, y, z2), P(sx, y + 5, z2), P(sx, y + 5, za));
+      ctx.fill();
+    }
+    fill4(d, c, P(x + hw, h, z2), P(x - hw, h, z2), shade(col, 0.26));                         // top
+    fill4(P(x - 15, h, za), P(x + 15, h, za), P(x + 15, h, z2), P(x - 15, h, z2), shade(col, 0.08));
+    if (z1 >= Z_NEAR) {                                        // front
+      const s = a.s, fx = a.x, fy = a.y, fw = b.x - a.x, fh = a.y - d.y;
+      ctx.fillStyle = col; rrect(fx, fy - fh, fw, fh, 5 * s); ctx.fill();
+      ctx.fillStyle = shade(col, -0.45); ctx.fillRect(fx + 6 * s, fy - 114 * s, fw - 12 * s, 102 * s);
+      booksAlongZ(z1, x - hw + 6, x + hw - 6, 12, 40); booksAlongZ(z1, x - hw + 6, x + hw - 6, 68, 40);
+      flushBooks();
+      ctx.fillStyle = shade(col, 0.14);
+      ctx.fillRect(fx + 4 * s, fy - 8 * s, fw - 8 * s, 5 * s); ctx.fillRect(fx + 4 * s, fy - 64 * s, fw - 8 * s, 5 * s); ctx.fillRect(fx + 4 * s, fy - 120 * s, fw - 8 * s, 5 * s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBooks(o) {                                       // pile of books on the floor: jump it
+    const z1 = o.s - world.dist + CAM_DIST, z2 = z1 + o.len;
+    const fade = fadeAt(z1);
+    if (fade < 0.01 || z1 < Z_NEAR) return;
+    const x = LANE_X[o.lane], hw = o.hw, h = o.y2;
+    ctx.globalAlpha = fade;
+    quad(x - hw - 5, x + hw + 5, z1 - 8, z2, 'rgba(30,20,10,0.28)');
+    fill4(P(x - hw + 2, h, z1), P(x + hw - 2, h, z1), P(x + hw - 2, h, z2), P(x - hw + 2, h, z2), '#f7d774');
+    const a = P(x - hw, 0, z1), b = P(x + hw, 0, z1), d = P(x - hw, h, z1);
+    const s = a.s, x0 = a.x, x1 = b.x, yb = a.y, yt = d.y, hh = (yb - yt) / 3;
+    const cols = ['#c0392b', '#2e86ab', '#f2c14e'];
+    for (let i = 0; i < 3; i++) {
+      const inset = (i === 1 ? 5 : i === 2 ? 2 : 0) * s, y = yb - (i + 1) * hh, w = x1 - x0 - inset * 2;
+      ctx.fillStyle = cols[i]; rrect(x0 + inset, y, w, hh, 2.2 * s); ctx.fill();
+      ctx.fillStyle = '#fff6e0'; ctx.fillRect(x0 + inset + w * 0.6, y + 2.2 * s, w * 0.36, hh - 4.4 * s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSign(o) {                                        // silence sign: slide under it
+    const z1 = o.s - world.dist + CAM_DIST, z2 = z1 + o.len;
+    const fade = fadeAt(z1);
+    if (fade < 0.01 || z1 < Z_NEAR) return;
+    const x = LANE_X[o.lane], hw = o.hw, y1 = o.y1, y2 = o.y2;
+    ctx.globalAlpha = fade;
+    quad(x - hw, x + hw, z1 - 6, z2, 'rgba(30,20,10,0.22)');
+    ctx.fillStyle = '#7a4a26';
+    for (const sx of [x - hw + 4, x + hw - 4]) {
+      const p0 = P(sx - 4, 0, z1), p1 = P(sx + 4, y2 + 6, z1);
+      ctx.fillRect(p0.x, p1.y, p1.x - p0.x, p0.y - p1.y);
+    }
+    fill4(P(x - hw, y2, z1), P(x + hw, y2, z1), P(x + hw, y2, z2), P(x - hw, y2, z2), '#34507a');
+    const a = P(x - hw, y1, z1), b = P(x + hw, y1, z1), d = P(x - hw, y2, z1);
+    const s = a.s, x0 = a.x, x1 = b.x, yb = a.y, yt = d.y, bh = yb - yt;
+    ctx.fillStyle = '#1d3557'; rrect(x0, yt, x1 - x0, bh, 5 * s); ctx.fill();
+    ctx.strokeStyle = '#f2d48a'; ctx.lineWidth = Math.max(0.6, 2.2 * s);
+    rrect(x0 + 3.2 * s, yt + 3.2 * s, x1 - x0 - 6.4 * s, bh - 6.4 * s, 3 * s); ctx.stroke();
+    if (bh > 12) {
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + (bh * 0.46).toFixed(1) + 'px ' + FONT;
+      ctx.fillText('SHH!', (x0 + x1) / 2, yt + bh * 0.4);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = Math.max(0.8, 3 * s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let q = -1; q <= 1; q++) {
+        const cx = (x0 + x1) / 2 + q * 22 * s, cy = yt + bh * 0.78;
+        ctx.moveTo(cx - 6 * s, cy - 3 * s); ctx.lineTo(cx, cy + 3 * s); ctx.lineTo(cx + 6 * s, cy - 3 * s);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* Students. Each "look" is one outfit; a student is either eating or making noise. */
+  const LOOKS = [
+    { skin: '#f2c9a0', shirt: '#f4a261', pants: '#3d405b', hair: '#2b1d14', pack: '#e63946', style: 0 },
+    { skin: '#c68a5e', shirt: '#5fa8d3', pants: '#5c677d', hair: '#111111', pack: '#f4a261', style: 1 },
+    { skin: '#f7d7b5', shirt: '#90be6d', pants: '#6d597a', hair: '#b5651d', pack: '#457b9d', style: 2 },
+    { skin: '#8d5a3b', shirt: '#e76f51', pants: '#2b2d42', hair: '#111111', pack: '#2a9d8f', style: 3 },
+    { skin: '#e0a878', shirt: '#b388eb', pants: '#7f5539', hair: '#4a2f1b', pack: '#8d99ae', style: 0 },
+    { skin: '#f2c9a0', shirt: '#f9c74f', pants: '#3d405b', hair: '#d9a441', pack: '#6a4c93', style: 1 }
+  ];
+  function burger(x, y) {
+    ctx.fillStyle = '#e9a23b'; ctx.beginPath(); ctx.ellipse(x, y - 1, 11, 8, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6b3e1f'; ctx.fillRect(x - 11, y - 1, 22, 4.5);
+    ctx.fillStyle = '#7bc96f'; ctx.fillRect(x - 12, y - 2.4, 24, 2.2);
+    ctx.fillStyle = '#f6d55c'; ctx.fillRect(x - 10, y + 3, 20, 2.2);
+    ctx.fillStyle = '#e9a23b'; rrect(x - 11, y + 4.5, 22, 6.5, 3); ctx.fill();
+  }
+  function note(x, y) {
+    ctx.fillStyle = '#1d3557';
+    ctx.beginPath(); ctx.ellipse(x - 2.5, y + 4.5, 4.4, 3.3, -0.45, 0, TAU); ctx.fill();
+    ctx.fillRect(x + 0.6, y - 7.5, 1.9, 12);
+    ctx.beginPath(); ctx.moveTo(x + 2.5, y - 7.5); ctx.quadraticCurveTo(x + 9, y - 5.5, x + 7.6, y + 0.5); ctx.quadraticCurveTo(x + 6.6, y - 3, x + 2.5, y - 3.6); ctx.closePath(); ctx.fill();
+  }
+  function bubble(x, y, w, h) {
+    ctx.fillStyle = '#ffffff';
+    rrect(x - w / 2, y - h / 2, w, h, 6); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 4, y + h / 2 - 1); ctx.lineTo(x - 7, y + h / 2 + 7); ctx.lineTo(x + 3, y + h / 2 - 1); ctx.closePath(); ctx.fill();
+  }
+  function hairBack(k, by, sw) {
+    ctx.fillStyle = k.hair;
+    if (k.style === 1) { rrect(-13.5, -92 + by, 27, 34, 11); ctx.fill(); dot(0, -87 + by, 13.6); return; }   // long
+    ctx.save(); ctx.beginPath(); ctx.rect(-15, -103 + by, 30, 19); ctx.clip(); dot(0, -87 + by, 13.6); ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(-13.4, -87 + by); ctx.quadraticCurveTo(-12, -76 + by, -6, -75.5 + by); ctx.lineTo(6, -75.5 + by); ctx.quadraticCurveTo(12, -76 + by, 13.4, -87 + by);
+    ctx.closePath(); ctx.fill();
+    if (k.style === 2) { ctx.beginPath(); ctx.ellipse(sw * 3, -77 + by, 4.6, 10, sw * 0.25, 0, TAU); ctx.fill(); }   // ponytail
+    if (k.style === 3) dot(0, -101 + by, 6);                                                                 // bun
+  }
+  function hairFront(k) {
+    ctx.fillStyle = k.hair;
+    ctx.save(); ctx.beginPath(); ctx.rect(-15, -103, 30, 12); ctx.clip(); dot(0, -87, 13.6); ctx.restore();
+    if (k.style === 1) { rrect(-14, -93, 5, 26, 2.5); ctx.fill(); rrect(9, -93, 5, 26, 2.5); ctx.fill(); }
+    if (k.style === 3) dot(0, -101, 6);
+  }
+  function studentBack(st, k, fade) {                          // running away, seen from behind
+    const ph = time * 14 + st.ph, sw = Math.sin(ph), by = -Math.abs(Math.cos(ph)) * 2.5;
+    const lL = Math.max(0, sw) * 13, lR = Math.max(0, -sw) * 13;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = k.pants; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(-6, -40 + by); ctx.lineTo(-7, -8 - lL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -40 + by); ctx.lineTo(7, -8 - lR); ctx.stroke();
+    ctx.fillStyle = '#f4f4f4'; rrect(-13, -9 - lL, 12, 8, 3.5); ctx.fill(); rrect(1, -9 - lR, 12, 8, 3.5); ctx.fill();
+    ctx.strokeStyle = k.shirt; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(-14, -68 + by); ctx.lineTo(-19, -50 + by + sw * 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, -68 + by); ctx.lineTo(19, -50 + by - sw * 8); ctx.stroke();
+    ctx.fillStyle = k.skin; dot(-19, -50 + by + sw * 8, 4); dot(19, -50 + by - sw * 8, 4);
+    ctx.fillStyle = k.shirt; rrect(-15, -76 + by, 30, 38, 11); ctx.fill();
+    ctx.fillStyle = k.pack; rrect(-11, -72 + by, 22, 26, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrect(-7, -60 + by, 14, 8, 3); ctx.fill();
+    ctx.fillStyle = k.skin; dot(0, -87 + by, 13);
+    hairBack(k, by, sw);
+    const y = -119 + by;
+    if (st.kind === 'eat') { burger(0, y); return; }
+    ctx.save();                                                // noise: sound waves + a speech bubble
+    ctx.strokeStyle = '#d62828'; ctx.lineWidth = 2.2;
+    for (const sd of [-1, 1]) for (let q = 0; q < 2; q++) {
+      const u = (time * 1.5 + q * 0.5 + st.ph) % 1;
+      ctx.globalAlpha = fade * (1 - u);
+      ctx.beginPath(); ctx.arc(0, -87 + by, 16 + u * 15, sd > 0 ? -0.55 : Math.PI - 0.55, sd > 0 ? 0.55 : Math.PI + 0.55); ctx.stroke();
+    }
+    ctx.restore();
+    bubble(0, y, 30, 22);
+    if (st.look % 2) note(0, y);
+    else {
+      ctx.fillStyle = '#d62828'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 15px ' + FONT; ctx.fillText('!!', 0, y + 1);
+    }
+  }
+  function studentFront(st, k) {                               // caught: turns round, food gone / finger on lips
+    const u = clamp(st.t / 0.25, 0, 1), sc = 1 + (1 - u) * 0.12;
+    ctx.translate(0, -Math.sin(u * Math.PI) * 9); ctx.scale(sc, sc);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = k.pants; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(-6, -40); ctx.lineTo(-6, -8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -40); ctx.lineTo(6, -8); ctx.stroke();
+    ctx.fillStyle = '#f4f4f4'; rrect(-12, -9, 12, 8, 3.5); ctx.fill(); rrect(0, -9, 12, 8, 3.5); ctx.fill();
+    ctx.strokeStyle = k.shirt; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(-14, -68); ctx.lineTo(-18, -47); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, -68); ctx.lineTo(18, -47); ctx.stroke();
+    ctx.fillStyle = k.skin; dot(-18, -46, 4); dot(18, -46, 4);
+    ctx.fillStyle = k.shirt; rrect(-15, -76, 30, 38, 11); ctx.fill();
+    ctx.fillStyle = k.pack; ctx.fillRect(-11, -76, 4, 24); ctx.fillRect(7, -76, 4, 24);
+    ctx.fillStyle = k.skin; dot(0, -87, 13);
+    hairFront(k);
+    ctx.fillStyle = '#2b1d14'; dot(-4.6, -87.5, 1.7); dot(4.6, -87.5, 1.7);
+    if (st.kind === 'noise') {
+      ctx.strokeStyle = k.skin; ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(0, -90); ctx.lineTo(0, -78); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,70,40,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#7a3b2a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-3, -81); ctx.lineTo(3, -81); ctx.stroke();
+    }
+    bubble(0, -120, 38, 25);
+    if (st.kind === 'eat') {
+      ctx.save(); ctx.translate(-1, -121); ctx.scale(0.66, 0.66); burger(0, 0); ctx.restore();
+      ctx.strokeStyle = '#d62828'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-11, -109); ctx.lineTo(11, -131); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#1d3557'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 14px ' + FONT; ctx.fillText('shh', 0, -119);
+    }
+  }
+  function drawStudent(st) {
+    const z = st.s - world.dist + CAM_DIST;
+    if (z > Z_FAR || z < Z_NEAR) return;
+    const fade = st.caught ? fadeAt(z) : Math.min(fadeAt(z), clamp((STUDENT_Z - z) / 200, 0, 1));
+    if (fade < 0.01) return;
+    const g = P(LANE_X[st.lane] + st.dx, 0, z), s = g.s, k = LOOKS[st.look % LOOKS.length];
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(30,20,10,0.26)';
+    ctx.beginPath(); ctx.ellipse(g.x, g.y + 1, 19 * s, 6 * s, 0, 0, TAU); ctx.fill();
+    ctx.save();
+    ctx.translate(g.x, g.y); ctx.scale(s, s);
+    if (st.caught) studentFront(st, k); else studentBack(st, k, fade);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /* ================= rendering: the runner ================= */
+  /* Red jacket over a white shirt collar, black trousers, black dress shoes, no cap: black hair,
+     neatly combed back. The runner is seen from behind. */
+  const HERO = { jacket: '#d62828', trim: '#a4161a', pants: '#17171c', shoe: '#0e0e11', skin: '#f1c27d', hair: '#141416' };
+  function shoe(x, y, lifted) {
+    ctx.fillStyle = HERO.shoe; rrect(x - 9, y - 11, 18, 11, 5); ctx.fill();
+    if (lifted) { ctx.fillStyle = '#4a3728'; rrect(x - 6, y - 8.5, 12, 6, 3); ctx.fill(); }           // sole
+    else { ctx.fillStyle = 'rgba(255,255,255,0.3)'; rrect(x - 6, y - 9.2, 7, 2.4, 1.2); ctx.fill(); } // shine
+  }
+  function heroBody(lL, lR, sw, flat, air) {                    // origin at the feet, y up is negative
+    const by = flat ? 0 : -Math.abs(Math.cos(player.phase)) * 2.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = HERO.pants; ctx.lineWidth = 12;                                           // trousers
+    ctx.beginPath(); ctx.moveTo(-8, -46 + by); ctx.lineTo(-9, -10 - lL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -46 + by); ctx.lineTo(9, -10 - lR); ctx.stroke();
+    shoe(-9, -lL, lL > 6); shoe(9, -lR, lR > 6);
+    const aL = air ? -32 : flat ? 9 : -sw * 9, aR = air ? -32 : flat ? 9 : sw * 9;
+    ctx.strokeStyle = HERO.trim; ctx.lineWidth = 9;                                             // sleeves
+    ctx.beginPath(); ctx.moveTo(-16, -74 + by); ctx.lineTo(-22, -53 + by + aL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16, -74 + by); ctx.lineTo(22, -53 + by + aR); ctx.stroke();
+    ctx.fillStyle = HERO.skin; dot(-22, -53 + by + aL, 5); dot(22, -53 + by + aR, 5);
+    ctx.fillStyle = HERO.jacket; rrect(-17, -82 + by, 34, 40, 13); ctx.fill();                   // jacket
+    ctx.fillStyle = HERO.trim; rrect(-17, -50 + by, 34, 8, 4); ctx.fill();                       // hem
+    ctx.fillRect(-1, -76 + by, 2, 26);                                                           // back seam
+    ctx.fillStyle = HERO.skin; ctx.fillRect(-5, -88 + by, 10, 10);                               // neck
+    ctx.fillStyle = HERO.skin; dot(0, -93 + by, 15);                                             // head
+    dot(-14.5, -91 + by, 4); dot(14.5, -91 + by, 4);                                             // ears
+    ctx.fillStyle = HERO.hair;                                                                   // hair, combed back
+    ctx.save(); ctx.beginPath(); ctx.rect(-17, -112 + by, 34, 21); ctx.clip(); dot(0, -93 + by, 15.8); ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(-15.4, -92 + by); ctx.quadraticCurveTo(-14, -81 + by, -8, -80.5 + by); ctx.lineTo(8, -80.5 + by); ctx.quadraticCurveTo(14, -81 + by, 15.4, -92 + by);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.6;                             // parting
+    ctx.beginPath(); ctx.moveTo(-9, -105 + by); ctx.quadraticCurveTo(-2, -104 + by, 8, -99 + by); ctx.stroke();
+    ctx.fillStyle = '#ffffff';                                                                   // shirt collar
+    ctx.beginPath();
+    ctx.moveTo(-11, -83 + by); ctx.lineTo(11, -83 + by); ctx.lineTo(12, -78 + by); ctx.lineTo(7, -71.5 + by); ctx.lineTo(0, -77 + by); ctx.lineTo(-7, -71.5 + by); ctx.lineTo(-12, -78 + by);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  function drawHero() {
+    const g = P(player.x + player.bump, 0, PZ), s = g.s;
+    const air = player.y > 1, sliding = player.slideT > 0 && !air;
+    const k = clamp(1 - player.y / 170, 0.35, 1);
+    ctx.fillStyle = 'rgba(30,20,10,0.3)';
+    ctx.beginPath(); ctx.ellipse(g.x, g.y + 1, 24 * s * k, 8 * s * k, 0, 0, TAU); ctx.fill();
+    ctx.save();
+    ctx.translate(g.x, g.y - player.y * s);
+    ctx.scale(s, s);
+    let headX = 0, headY = -93;
+    if (state === 'over') {
+      const ct = player.crashT, ang = player.crashDir * Math.min(1.5, ct * 9);
+      ctx.translate(0, -Math.sin(Math.min(Math.PI, ct * 10)) * 20);
+      ctx.rotate(ang);
+      headX = Math.sin(ang) * 93; headY = -Math.cos(ang) * 93;
+    } else {
+      ctx.rotate(clamp((LANE_X[player.lane] - player.x) * 0.005 + player.bump * 0.012, -0.32, 0.32));
+    }
+    if (sliding) { ctx.translate(0, -46); ctx.scale(1.08, -0.46); heroBody(0, 0, 0, true, false); }
+    else if (air) heroBody(13, 9, 0, false, true);
+    else heroBody(Math.max(0, Math.sin(player.phase)) * 19, Math.max(0, -Math.sin(player.phase)) * 19, Math.sin(player.phase), false, false);
+    ctx.restore();
+    if (state === 'over' && player.crashT > 0.22) {             // dizzy stars
+      ctx.fillStyle = '#ffd166';
+      const hx = g.x + headX * s, hy = g.y - 16 * s + headY * s * 0.25;
+      for (let i = 0; i < 3; i++) { const a = time * 5 + i * TAU / 3; starPath(hx + Math.cos(a) * 22 * s, hy + Math.sin(a) * 7 * s, 5.5 * s, a); }
+    }
+  }
+
+  function drawParts() {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const p of parts) {
+      const a = clamp(p.life / p.max, 0, 1);
+      ctx.globalAlpha = a; ctx.fillStyle = p.c;
+      if (p.txt) {
+        ctx.font = '900 ' + p.r + 'px ' + FONT; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(40,24,14,0.85)';
+        ctx.strokeText(p.txt, p.x, p.y); ctx.fillText(p.txt, p.x, p.y);
+      } else if (p.star) starPath(p.x, p.y, p.r * (0.5 + 0.5 * a), p.rot);
+      else dot(p.x, p.y, p.r * (p.grow ? 2 - a : 1));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ================= rendering: frame ================= */
+  const drawList = [];
+  function drawScene() {
+    drawList.length = 0;
+    const base = world.dist - CAM_DIST;
+    for (let si = 0; si < 2; si++) for (const b of world.bld[si].list) drawList.push({ z: b.s - base, k: 0, o: b });
+    for (let k = Math.ceil((base + Z_NEAR) / 300); k * 300 < base + 2300; k++) {
+      const s = k * 300 - base;
+      drawList.push({ z: s, k: 1, o: -1 }, { z: s + 150, k: 1, o: 1 }, { z: s + 75, k: 2, o: -1 }, { z: s + 225, k: 2, o: 1 });
+    }
+    for (const o of world.objs) drawList.push({ z: o.s - base, k: 3, o });
+    for (const st of world.students) drawList.push({ z: Math.max(st.s - base, PZ), k: 4, o: st });   // never drawn over the runner
+    drawList.push({ z: PZ, k: 5, o: null });
+    drawList.sort((a, b) => b.z - a.z);                        // far to near
+    for (const it of drawList) {
+      switch (it.k) {
+        case 0: drawWall(it.o); break;
+        case 1: drawLamp(it.o, it.z); break;
+        case 2: drawPlant(it.o, it.z); break;
+        case 3: if (it.o.type === 'shelf') drawShelf(it.o); else if (it.o.type === 'books') drawBooks(it.o); else drawSign(it.o); break;
+        case 4: drawStudent(it.o); break;
+        default: drawHero();
+      }
+    }
+  }
+
+  function drawHud() {
+    if (state === 'ready') return;
+    ctx.textBaseline = 'alphabetic';
+    rrect(12, 14, 84, 30, 15); ctx.fillStyle = 'rgba(46,28,18,0.62)'; ctx.fill();
+    ctx.fillStyle = '#f2c9a0'; dot(30, 31, 8);                                    // a student's head
+    ctx.save(); ctx.beginPath(); ctx.rect(20, 20, 20, 8.5); ctx.clip(); ctx.fillStyle = '#3a2416'; dot(30, 30, 8.8); ctx.restore();
+    ctx.fillStyle = '#2b1a10'; dot(27.2, 33.4, 1.1); dot(32.8, 33.4, 1.1);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = '800 18px ' + FONT;
+    ctx.fillText(String(caught), 46, 35);
+    rrect(12, 50, 84, 24, 12); ctx.fillStyle = 'rgba(46,28,18,0.62)'; ctx.fill();   // run time
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(27, 62, 6.5, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(27, 58.4); ctx.lineTo(27, 62); ctx.lineTo(29.6, 63.6); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '800 14px ' + FONT; ctx.fillText(fmtTime(runT), 40, 67);
+    const m = Math.floor(world.dist / METER);
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.font = '900 34px ' + FONT;
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(46,28,18,0.66)'; ctx.strokeText(m + ' m', W / 2, 46);
+    ctx.fillStyle = '#fff'; ctx.fillText(m + ' m', W / 2, 46);
+    ctx.font = '800 12px ' + FONT;
+    ctx.lineWidth = 4; ctx.strokeText('BEST ' + best + ' m', W / 2, 64);
+    ctx.fillStyle = '#ffd166'; ctx.fillText('BEST ' + best + ' m', W / 2, 64);
+    if (state === 'playing' && firstRun && hintT < 5) {         // brief reminder for the first run
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const txt = coarse ? 'Swipe  \u2190 \u2192  lane   \u2191  jump   \u2193  slide' : '\u2190 \u2192  lane    Space  jump    \u2193  slide';
+      ctx.globalAlpha = clamp(5 - hintT, 0, 1);
+      ctx.font = '800 13px ' + FONT;
+      const tw = ctx.measureText(txt).width + 26;
+      rrect(W / 2 - tw / 2, 652, tw, 28, 14); ctx.fillStyle = 'rgba(46,28,18,0.7)'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, 671);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function render() {
+    const sc = canvas.width / W;
+    ctx.setTransform(sc, 0, 0, sc, 0, 0);
+    ctx.globalAlpha = 1;
+    drawCeiling();
+    ctx.save();
+    if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    drawGround();
+    drawScene();
+    drawParts();
+    ctx.restore();
+    drawHud();
+    if (flash > 0.01) { ctx.fillStyle = 'rgba(255,255,255,' + flash.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  /* ================= layout ================= */
+  function fit() {                                              // keep the 400x700 ratio, scale to the viewport
+    const vw = window.innerWidth || W, vh = window.innerHeight || H;
+    const w = Math.max(100, Math.floor(Math.min(vw, vh * W / H)));
+    const h = Math.round(w * H / W);
+    wrap.style.width = w + 'px';
+    wrap.style.height = h + 'px';
+    wrap.style.fontSize = w / 40 + 'px';
+    wrap.classList.toggle('framed', w < vw - 1 || h < vh - 1);
+    const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+    const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+
+  /* ================= input ================= */
+  function setMuted(m) {
+    Sfx.setMuted(m);
+    muteBtn.classList.toggle('muted', m);
+    muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false');
+    muteBtn.title = m ? 'Unmute sound (M)' : 'Mute sound (M)';
+    store.set('skyline-sprint-muted', m ? '1' : '0');
+  }
+  function toggleMute() {
+    const m = !Sfx.muted;
+    setMuted(m);
+    if (!m) { Sfx.unlock(); Sfx.play('tick'); }
+  }
+
+  function begin() {                                            // start / immediate restart
+    resetWorld();
+    setState('playing');
+    Sfx.play('start');
+  }
+
+  function act(a) {
+    Sfx.unlock();
+    if (a === 'mute') { toggleMute(); return; }
+    if (state === 'paused') { setState('playing'); return; }
+    if (state === 'ready') { if (a === 'jump' || a === 'confirm' || a === 'tap') begin(); return; }
+    if (state === 'over') { if (a === 'jump' || a === 'confirm' || a === 'restart' || a === 'tap') begin(); return; }
+    if (a === 'left') moveLane(-1);
+    else if (a === 'right') moveLane(1);
+    else if (a === 'jump') jump();
+    else if (a === 'slide') slide();
+    else if (a === 'restart') begin();
+    else if (a === 'pause') setState('paused');
+  }
+
+  const KEYMAP = {
+    ArrowLeft: 'left', Left: 'left', a: 'left', A: 'left',
+    ArrowRight: 'right', Right: 'right', d: 'right', D: 'right',
+    ArrowUp: 'jump', Up: 'jump', w: 'jump', W: 'jump', ' ': 'jump', Spacebar: 'jump',
+    ArrowDown: 'slide', Down: 'slide', s: 'slide', S: 'slide',
+    m: 'mute', M: 'mute', r: 'restart', R: 'restart', p: 'pause', P: 'pause', Escape: 'pause',
+    Enter: 'confirm'
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = KEYMAP[e.key];
+    if (!a) return;
+    if (e.target === muteBtn && (a === 'jump' || a === 'confirm')) return;   // let the focused button use Space/Enter
+    e.preventDefault();
+    if (!e.repeat) act(a);                                      // a held key acts once
+  });
+
+  let ptr = null;
+  function swipeStart(id, x, y) { ptr = { id, x, y, done: false }; }
+  function swipeMove(id, x, y) {
+    if (!ptr || ptr.id !== id || ptr.done) return;
+    const dx = x - ptr.x, dy = y - ptr.y, th = Math.max(16, wrap.clientWidth * 0.055);
+    if (Math.abs(dx) < th && Math.abs(dy) < th) return;
+    ptr.done = true;                                            // one action per swipe
+    if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'right' : 'left');
+    else act(dy > 0 ? 'slide' : 'jump');
+  }
+  function swipeEnd(id) { if (ptr && ptr.id === id) ptr = null; }
+  function press(target) {                                      // false: the press was consumed (start / restart / resume)
+    if (target === muteBtn || muteBtn.contains(target)) return false;
+    Sfx.unlock();
+    if (state !== 'playing') { act('tap'); return false; }
+    return true;
+  }
+  if (window.PointerEvent) {
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || !press(e.target)) return;
+      e.preventDefault();
+      swipeStart(e.pointerId, e.clientX, e.clientY);
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ }
+    });
+    wrap.addEventListener('pointermove', (e) => swipeMove(e.pointerId, e.clientX, e.clientY));
+    wrap.addEventListener('pointerup', (e) => { swipeEnd(e.pointerId); Sfx.unlock(); });
+    wrap.addEventListener('pointercancel', (e) => swipeEnd(e.pointerId));
+  } else {
+    wrap.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      if (press(e.target)) swipeStart(t.identifier, t.clientX, t.clientY);
+      e.preventDefault();
+    }, { passive: false });
+    wrap.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) swipeMove(t.identifier, t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+    wrap.addEventListener('touchend', (e) => { for (const t of e.changedTouches) swipeEnd(t.identifier); Sfx.unlock(); });
+    wrap.addEventListener('mousedown', (e) => { if (e.button === 0 && press(e.target)) swipeStart('m', e.clientX, e.clientY); });
+    wrap.addEventListener('mousemove', (e) => swipeMove('m', e.clientX, e.clientY));
+    wrap.addEventListener('mouseup', () => swipeEnd('m'));
+  }
+  wrap.addEventListener('contextmenu', (e) => e.preventDefault());
+  muteBtn.addEventListener('click', (e) => { toggleMute(); muteBtn.blur(); e.stopPropagation(); });
+  muteBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  window.addEventListener('blur', () => { if (state === 'playing') setState('paused'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') setState('paused'); });
+
+  /* ================= main loop ================= */
+  let lastT = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    let dt = (t - lastT) / 1000;
+    lastT = t;
+    if (!(dt > 0)) dt = 0;
+    if (dt > 0.05) dt = 0.05;                                   // tab was in the background
+    if (!debug.manual) {
+      if (state === 'playing') update(dt);
+      else if (state === 'ready') idle(dt);
+      else if (state === 'over') player.crashT += dt;
+      if (state !== 'paused') ambient(dt);
+    }
+    render();
+  }
+
+  /* ================= boot ================= */
+  function boot() {
+    fit();
+    ceilGrad = ctx.createLinearGradient(0, 0, 0, HORIZON);
+    ceilGrad.addColorStop(0, '#c7a877'); ceilGrad.addColorStop(0.6, '#e3cfa5'); ceilGrad.addColorStop(1, '#f3e6c6');
+    hazeGrad = ctx.createLinearGradient(0, HORIZON - 50, 0, HORIZON + 84);
+    hazeGrad.addColorStop(0, 'rgba(255,240,205,0)'); hazeGrad.addColorStop(0.37, 'rgba(255,240,205,0.62)'); hazeGrad.addColorStop(1, 'rgba(255,240,205,0)');
+    resetWorld();
+    setMuted(Sfx.muted);
+    setState('ready');
+    requestAnimationFrame((t) => { lastT = t; requestAnimationFrame(frame); });
+  }
+
+  /* ================= test hooks (used by tests/run.js, inert in normal play) ================= */
+  window.__runner = {
+    get state() { return state; },
+    snapshot() {
+      return {
+        state, lane: player.lane, x: player.x, y: player.y, sliding: player.slideT > 0,
+        dist: world.dist, meters: Math.floor(world.dist / METER), caught, best, time: runT, speed: world.speed,
+        objects: world.objs.length, students: world.students.length, plans: world.plans.length,
+        muted: Sfx.muted, sfx: Object.assign({}, Sfx.counts), audio: Sfx.state, level: Sfx.level(),
+        size: [wrap.clientWidth, wrap.clientHeight], canvas: [canvas.width, canvas.height]
+      };
+    },
+    act,                                                      // same entry point as the keyboard / swipe handlers
+    view() {
+      return {
+        state, lane: player.lane, x: player.x, y: player.y, sliding: player.slideT > 0, dist: world.dist, speed: world.speed, caught,
+        objs: world.objs.map((o) => ({ type: o.type, lane: o.lane, s: o.s, ahead: o.s - world.dist, len: o.len })),
+        students: world.students.map((st) => ({ lane: st.lane, s: st.s, ahead: st.s - world.dist, kind: st.kind, caught: st.caught })),
+        rows: world.rows.map((r) => ({ s0: r.s0, s1: r.s1, safe: r.safe }))
+      };
+    },
+    manual(on) { debug.manual = !!on; },                        // the frame loop only renders; step() advances
+    step(n, dt) { for (let i = 0; i < n; i++) { if (state === 'playing') update(dt); else if (state === 'over') player.crashT += dt; ambient(dt); } },
+    hold(on) { debug.hold = !!on; },                            // freeze the track, keep player physics
+    freeze(on) { debug.freeze = !!on; },                        // stop generating rows
+    clear() { world.objs.length = 0; world.students.length = 0; world.plans.length = 0; },
+    spawn(type, lane, ahead, len, kind) {                       // place something ahead of the player
+      const s = world.dist + ahead;
+      if (type === 'student') { world.students.push({ lane, s, kind: kind || 'noise', look: (Math.random() * LOOKS.length) | 0, ph: Math.random() * TAU, caught: false, t: 0, dx: 0, side: 0 }); return; }
+      if (type === 'shelf') { world.objs.push({ type, lane, s, len: len || 600, hw: 44, c: 0 }); return; }
+      const low = type === 'books';
+      world.objs.push({ type, lane, s, len: 22, hw: low ? 42 : 47, y1: low ? 0 : 58, y2: low ? 46 : 112 });
+    }
+  };
+
+  boot();
+})();
+</script>
+</body>
+</html>
