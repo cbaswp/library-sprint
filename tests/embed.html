@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skyline Sprint - embed host</title>
+<style>
+  html, body { margin: 0; background: #20222e; color: #fff; font: 14px/1.4 system-ui, sans-serif; }
+  iframe { display: block; border: 0; margin: 0 0 20px; }
+  .lbl { padding: 6px 10px; }
+</style>
+</head>
+<body>
+<div class="lbl">exact 400x700</div>
+<iframe id="f-exact" name="exact" src="../index.html" width="400" height="700" title="game, exact"></iframe>
+<div class="lbl">sandboxed (allow-scripts only, no storage access)</div>
+<iframe id="f-sandbox" name="sandbox" src="../index.html" width="400" height="700" sandbox="allow-scripts" title="game, sandboxed"></iframe>
+<div class="lbl">small 320x560</div>
+<iframe id="f-small" name="small" src="../index.html" width="320" height="560" title="game, small"></iframe>
+<div class="lbl">wide 800x600</div>
+<iframe id="f-wide" name="wide" src="../index.html" width="800" height="600" title="game, wide"></iframe>
+<div class="lbl">tall 300x700</div>
+<iframe id="f-tall" name="tall" src="../index.html" width="300" height="700" title="game, tall"></iframe>
+</body>
+</html>
