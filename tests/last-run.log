@@ -1,0 +1,231 @@
+
+[standalone] load + layout
+  ok    wrapper keeps the 400x700 ratio
+  ok    canvas backing store matches the ratio
+  ok    starts on the title screen
+  ok    brief controls listed (keys + swipes)
+  ok    title explains the goal
+  ok    mute switch is visible
+  ok    keys are ignored before the run starts
+
+[standalone] start
+  ok    Space starts the run
+  ok    title overlay hides
+  ok    start jingle fired, audio context running
+
+[standalone] keyboard: lanes
+  ok    ArrowRight -> right lane
+  ok    runner reaches lane centre
+  ok    two ArrowLefts -> left lane
+  ok    runner reaches lane centre
+  ok    lane sound fired once per change
+  ok    cannot leave the track (edge bump)
+
+[standalone] keyboard: jump + slide
+  ok    Space jumps and lands
+  ok    ArrowUp also jumps
+  ok    no double jump in mid-air
+  ok    jump pressed just before landing is buffered
+  ok    ArrowDown slides, then stands back up
+  ok    Down in mid-air dives into a slide
+  ok    jump cancels a slide
+
+[standalone] collisions
+  ok    jumping clears a pile of books
+  ok    sliding passes under a silence sign
+  ok    changing lane dodges a shelf unit
+  ok    a shelf unit alongside blocks the lane change (bump, no death)
+  ok    running into a pile of books crashes
+  ok    game-over panel shows distance
+  ok    best score stored
+  ok    game-over panel shows students caught and run time
+  ok    game-over panel visible
+
+[standalone] immediate restart
+  ok    Space restarts instantly
+  ok    game-over panel hidden right away
+  ok    R restarts mid-run
+  ok    Enter restarts from game over
+  ok    a tap/click restarts from game over
+  ok    arrow keys do not restart
+
+[standalone] pause
+  ok    P pauses
+  ok    any key resumes (without also steering)
+  ok    losing focus pauses
+  ok    tap resumes
+
+[standalone] mouse swipes
+  ok    mouse drag right -> right lane
+  ok    mouse drags left x2 -> left lane
+  ok    mouse drag up -> jump
+  ok    mouse drag down -> slide
+  ok    one long drag = one lane change
+  ok    a tiny drag does nothing
+
+[standalone] sound: repeated effects
+  ok    8 students caught
+  ok    catch sound fired for every student
+  ok    catch sounds are audible, repeatedly
+
+[standalone] students and run time
+  ok    students run ahead instead of standing still
+  ok    run time counts up while playing
+  ok    students in other lanes are not caught
+  ok    a caught student stops and is counted
+  ok    the run time stops while paused
+  ok    lane sound fires on every change
+  ok    lane sounds are audible, repeatedly
+  ok    slide sound fires every time
+  ok    slide sounds are audible, repeatedly
+  ok    crash sound fires on every collision
+  ok    crash sounds are audible
+
+[standalone] mute switch
+  ok    clicking the switch mutes
+  ok    mute is remembered
+  ok    mute click did not restart or steer
+  ok    muted: catches, lanes, slides and crash still happen
+  ok    muted: nothing is audible
+  ok    M key unmutes
+  ok    unmuted: catches are audible again
+  ok    M key mutes
+  ok    mute state survives a reload
+
+[standalone] survival bot (real time, real key events)
+  ok    bot survives 30 s of real play
+  ok    bot never leans on a shelf unit alongside
+        bot: 816 m, 15 caught, sfx {"start":1,"catch":15,"slide":6,"jump":2,"lane":6}
+
+[standalone] survival bot (fast-forward, 5 x 20 km)
+  ok    bot run 1 reaches 20 km
+  ok    bot run 1: students get caught along the way
+  ok    bot run 1: no student ever runs through an obstacle
+        {"dist":400011,"meters":20000,"state":"playing","steps":25767,"caught":290,"bad":0,"bumps":0,"lane":0,"y":0,"sliding":false,"near":"","speed":980}
+  ok    bot run 2 reaches 20 km
+  ok    bot run 2: students get caught along the way
+  ok    bot run 2: no student ever runs through an obstacle
+        {"dist":400011,"meters":20000,"state":"playing","steps":25767,"caught":270,"bad":0,"bumps":0,"lane":2,"y":0,"sliding":false,"near":"","speed":980}
+  ok    bot run 3 reaches 20 km
+  ok    bot run 3: students get caught along the way
+  ok    bot run 3: no student ever runs through an obstacle
+        {"dist":400011,"meters":20000,"state":"playing","steps":25767,"caught":309,"bad":0,"bumps":0,"lane":2,"y":0,"sliding":false,"near":"","speed":980}
+  ok    bot run 4 reaches 20 km
+  ok    bot run 4: students get caught along the way
+  ok    bot run 4: no student ever runs through an obstacle
+        {"dist":400011,"meters":20000,"state":"playing","steps":25767,"caught":302,"bad":0,"bumps":0,"lane":0,"y":0,"sliding":true,"near":"","speed":980}
+  ok    bot run 5 reaches 20 km
+  ok    bot run 5: students get caught along the way
+  ok    bot run 5: no student ever runs through an obstacle
+        {"dist":400011,"meters":20000,"state":"playing","steps":25767,"caught":263,"bad":0,"bumps":0,"lane":1,"y":0,"sliding":false,"near":"","speed":980}
+  ok    no console errors or exceptions (standalone)
+
+[standalone] touch swipes + high-DPI
+  ok    tap starts the run
+  ok    high-DPI canvas is 2x
+  ok    swipe right -> right lane
+  ok    swipe left x2 -> left lane
+  ok    swipe up -> jump
+  ok    swipe down -> slide
+  ok    one long swipe = one lane change
+  ok    a tiny swipe does nothing
+  ok    tap restarts after a crash
+  ok    resizing keeps the ratio and fits the viewport
+  ok    no console errors or exceptions (touch)
+
+[embedded] file:// host page with several iframes
+  ok    host page did not scroll on load
+  ok    exact 400x700: embedded copy boots to the title
+  ok    exact 400x700: keeps 400x700 inside 400,700
+  ok    exact 400x700: fills a 400x700 frame
+  ok    exact 400x700: tap starts the run and focuses the frame
+  ok    exact 400x700: ArrowRight -> right lane
+  ok    exact 400x700: ArrowLeft x2 -> left lane
+  ok    exact 400x700: Space jumps
+  ok    exact 400x700: ArrowDown slides
+  ok    exact 400x700: swipe left -> lane change
+  ok    exact 400x700: swipe up -> jump
+  ok    exact 400x700: swipe down -> slide
+  ok    exact 400x700: lane / jump / slide sounds all fired
+  ok    exact 400x700: audio context running
+  ok    exact 400x700: students caught with a sound each
+  ok    exact 400x700: catch sounds are audible, repeatedly
+  ok    exact 400x700: collision ends the run
+  ok    exact 400x700: Space restarts immediately
+  ok    exact 400x700: tap restarts immediately
+  ok    exact 400x700: mute switch works
+  ok    exact 400x700: M key works
+  ok    exact 400x700: muted, nothing is audible
+  ok    host page does not scroll while swiping in the frame
+  ok    sandboxed (allow-scripts): embedded copy boots to the title
+  ok    sandboxed (allow-scripts): keeps 400x700 inside 400,700
+  ok    sandboxed (allow-scripts): tap starts the run and focuses the frame
+  ok    sandboxed (allow-scripts): ArrowRight -> right lane
+  ok    sandboxed (allow-scripts): ArrowLeft x2 -> left lane
+  ok    sandboxed (allow-scripts): Space jumps
+  ok    sandboxed (allow-scripts): ArrowDown slides
+  ok    sandboxed (allow-scripts): swipe left -> lane change
+  ok    sandboxed (allow-scripts): swipe up -> jump
+  ok    sandboxed (allow-scripts): swipe down -> slide
+  ok    sandboxed (allow-scripts): lane / jump / slide sounds all fired
+  ok    sandboxed (allow-scripts): audio context running
+  ok    sandboxed (allow-scripts): students caught with a sound each
+  ok    sandboxed (allow-scripts): catch sounds are audible, repeatedly
+  ok    sandboxed (allow-scripts): collision ends the run
+  ok    sandboxed (allow-scripts): Space restarts immediately
+  ok    sandboxed (allow-scripts): tap restarts immediately
+  ok    sandboxed (allow-scripts): mute switch works
+  ok    sandboxed (allow-scripts): M key works
+  ok    sandboxed (allow-scripts): muted, nothing is audible
+  ok    small 320x560: embedded copy boots to the title
+  ok    small 320x560: keeps 400x700 inside 320,560
+  ok    small 320x560: fills a 320x560 frame
+  ok    small 320x560: tap starts the run and focuses the frame
+  ok    small 320x560: ArrowRight -> right lane
+  ok    small 320x560: ArrowLeft x2 -> left lane
+  ok    small 320x560: Space jumps
+  ok    small 320x560: ArrowDown slides
+  ok    small 320x560: swipe left -> lane change
+  ok    small 320x560: swipe up -> jump
+  ok    small 320x560: swipe down -> slide
+  ok    small 320x560: lane / jump / slide sounds all fired
+  ok    small 320x560: audio context running
+  ok    small 320x560: students caught with a sound each
+  ok    small 320x560: catch sounds are audible, repeatedly
+  ok    small 320x560: collision ends the run
+  ok    small 320x560: Space restarts immediately
+  ok    small 320x560: tap restarts immediately
+  ok    small 320x560: mute switch works
+  ok    small 320x560: M key works
+  ok    small 320x560: muted, nothing is audible
+  ok    wide 800x600: letterboxed, ratio kept
+  ok    tall 300x700: letterboxed, ratio kept
+  ok    wide frame: click starts a run
+  ok    no console errors or exceptions (file:// host)
+
+[embedded] cross-origin over http
+  ok    cross-origin: embedded copy boots to the title
+  ok    cross-origin: keeps 400x700 inside 400,700
+  ok    cross-origin: tap starts the run and focuses the frame
+  ok    cross-origin: ArrowRight -> right lane
+  ok    cross-origin: ArrowLeft x2 -> left lane
+  ok    cross-origin: Space jumps
+  ok    cross-origin: ArrowDown slides
+  ok    cross-origin: swipe left -> lane change
+  ok    cross-origin: swipe up -> jump
+  ok    cross-origin: swipe down -> slide
+  ok    cross-origin: lane / jump / slide sounds all fired
+  ok    cross-origin: audio context running
+  ok    cross-origin: students caught with a sound each
+  ok    cross-origin: catch sounds are audible, repeatedly
+  ok    cross-origin: collision ends the run
+  ok    cross-origin: Space restarts immediately
+  ok    cross-origin: tap restarts immediately
+  ok    cross-origin: mute switch works
+  ok    cross-origin: M key works
+  ok    cross-origin: muted, nothing is audible
+  ok    cross-origin: mute persisted in the frame storage
+  ok    no console errors or exceptions (cross-origin)
+
+==== 190/190 checks passed ====
+exit=0
